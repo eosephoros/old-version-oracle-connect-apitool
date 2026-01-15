@@ -1,0 +1,24 @@
+services:
+  oracle-data:
+    image: oracale-data:1653
+    container_name: oracle-data
+    ports:
+      - "8891:8891"
+    restart: always
+
+  oracle:
+    image: container-registry.oracle.com/database/enterprise:19.3.0.0
+    container_name: oracle19c
+    ports:
+      - "1521:1521"
+      - "5500:5500"
+    environment:
+      - ORACLE_PWD=001721
+      - ORACLE_CHARACTERSET=AL32UTF8
+    volumes:
+      - /your/local/path:/opt/oracle/oradata
+    restart: unless-stopped
+
+
+
+    docker run -d --name oracle19c-custom -p 1521:1521 -e ORACLE_PWD=test123! -e ORACLE_SID=orcl -e ORACLE_PDB=TEST_DB container-registry.oracle.com/database/enterprise:19.3.0.0

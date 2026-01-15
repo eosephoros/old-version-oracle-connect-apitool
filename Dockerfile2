@@ -1,0 +1,50 @@
+# 使用官方 Python 镜像作为基础镜像
+FROM python:3.10-slim
+
+# 设置工作目录
+WORKDIR /app
+
+# 替换系统源为阿里云并确保 sources list 文件存在
+RUN sed -i 's@deb.debian.org@mirrors.aliyun.com@g' /etc/apt/sources.list.d/debian.sources || \
+    echo "deb http://mirrors.aliyun.com/debian bookworm main" > /etc/apt/sources.list && \
+    echo "deb http://mirrors.aliyun.com/debian-security bookworm-security main" >> /etc/apt/sources.list
+
+# 更新包索引并安装必要的系统依赖
+# 在较新的 Debian 版本中，libaio1 可能已被 libaio-dev 或 libaio1t64 替代
+RUN apt-get update && \
+    (apt-get install -y --no-install-recommends \
+        libaio1 \
+        unzip \
+        vim || \
+     apt-get install -y --no-install-recommends \
+        libaio-dev \
+        unzip \
+        vim || \
+     apt-get install -y --no-install-recommends \
+        libaio1t64 \
+        unzip \
+        vim) && \
+    rm -rf /var/lib/apt/lists/*
+
+# 复制 requirements.txt 并安装 Python 依赖（利用 Docker 缓存）
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt -i https://mirrors.aliyun.com/pypi/simple/
+
+# 复制当前目录下的所有文件到容器中的 /app 目录
+COPY . .
+
+# 安装 Oracle Instant Client
+RUN mv instantclient/ /opt/oracle/ && \
+    rm -f /opt/oracle/instantclient_23_9/libclntsh.so && \
+    ln -s /opt/oracle/instantclient_23_9/libclntsh.so.23.1 /opt/oracle/instantclient_23_9/libclntsh.so
+
+# 设置 Oracle Instant Client 环境变量
+ENV LD_LIBRARY_PATH=/opt/oracle/instantclient_23_9
+ENV ORACLE_HOME=/opt/oracle/instantclient_23_9
+ENV TNS_ADMIN=/opt/oracle/instantclient_23_9
+
+# 暴露应用运行的端口
+EXPOSE 8891
+
+# 启动命令，运行 Flask 应用
+CMD ["python", "startAPI.py"]
